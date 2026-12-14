@@ -163,7 +163,7 @@ export class NoteEngine {
       const c = await encryptText(note.key, sending);
       const res = await fetch(`/api/notes/${note.id}`, {
         method: "PUT",
-        headers: { "content-type": "application/json", "x-flick-auth": note.auth },
+        headers: { "content-type": "application/json", "x-flick-auth": note.auth, "x-flick-secret": note.secret },
         body: JSON.stringify({ c, baseV: this.baseV, force }),
       });
       if (note !== this.note) return;
@@ -304,7 +304,7 @@ export class NoteEngine {
       const c = await encryptText(note.key, sending);
       const res = await fetch(`/api/notes/${note.id}`, {
         method: "PUT",
-        headers: { "content-type": "application/json", "x-flick-auth": note.auth },
+        headers: { "content-type": "application/json", "x-flick-auth": note.auth, "x-flick-secret": note.secret },
         body: JSON.stringify({ c, baseV: 0, force: false }),
       });
       if (!res.ok) throw new Error("create failed");

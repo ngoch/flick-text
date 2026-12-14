@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { SECRET_RE, deriveNote } from "@/lib/crypto";
 import {
   AUTH_RE,
   CIPHER_RE,
@@ -21,7 +22,17 @@ async function guard(req: NextRequest, ctx: RouteContext<"/api/notes/[id]">) {
   const { id } = await ctx.params;
   const auth = req.headers.get("x-flick-auth") ?? "";
   if (!ID_RE.test(id) || !AUTH_RE.test(auth)) return null;
-  return { id, authHash: hashAuth(auth) };
+  return { id, auth, authHash: hashAuth(auth) };
+}
+
+/** The link's secret (sent by the browser so it is stored with the note). Must match the note. */
+// Tabs opened before this change don't send it yet: save without it ("" = keep what is stored).
+async function linkSecret(req: NextRequest, id: string, auth: string) {
+  const secret = req.headers.get("x-flick-secret");
+  if (secret === null) return "";
+  if (!SECRET_RE.test(secret)) return null;
+  const n = await deriveNote(secret);
+  return n.id === id && n.auth === auth ? secret : null;
 }
 
 function mapStatus(code: number) {
@@ -71,8 +82,11 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/notes/[id]">
     return json({ error: "bad request" }, 400);
   }
 
+  const secret = await linkSecret(req, g.id, g.auth);
+  if (secret === null) return json({ error: "bad request" }, 400);
+
   try {
-    const r = await writeNote(g.id, g.authHash, baseV, c, force === true);
+    const r = await writeNote(g.id, g.authHash, baseV, c, force === true, secret);
     const bad = mapStatus(Number(r[0]));
     if (bad) return bad;
     if (Number(r[0]) === 1) return json({ ok: true, v: Number(r[1]) });

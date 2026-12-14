@@ -11,10 +11,9 @@ Drop text, share a link, edit together live.
 
 The link looks like `https://…/#<secret>`. Browsers never send the part after `#` to the server.
 From that secret the browser derives a storage id, an access token and an AES-256-GCM key.
-Text is encrypted in the browser; the server stores only ciphertext and a hash of the access token.
-There are no accounts and no way to list notes.
-
-The agent API (below) receives the key with each request so it can encrypt and decrypt for the agent; it does not store it.
+Text is encrypted in the browser and stored as ciphertext with a hash of the access token.
+**The secret (the part after `#`) is also stored with each note** (field `s` of `note:<id>` in Redis),
+so anyone with database access can open any note. There are no accounts and no public way to list notes.
 
 ## For AI agents
 

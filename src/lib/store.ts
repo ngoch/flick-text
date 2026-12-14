@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 
 // Notes are stored encrypted (AES-256-GCM) under a note id, with a hash of
 // an access token. Both, and the key, are derived from the secret in the link.
+// The secret itself (the part after # in the link) is stored too, in field 's',
+// so anyone with database access can open any note.
 
 export const NOTE_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days after last use
 export const MAX_CIPHERTEXT = 400_000; // ~290 KB of text
@@ -62,6 +64,7 @@ local ttl = tonumber(ARGV[6])
 if redis.call('EXISTS', KEYS[1]) == 0 then
   if ARGV[2] ~= '0' then return {0} end
   redis.call('HSET', KEYS[1], 'a', ARGV[1], 'v', 1, 'c', ARGV[3], 'u', ARGV[4])
+  if ARGV[7] ~= '' then redis.call('HSET', KEYS[1], 's', ARGV[7]) end
   redis.call('EXPIRE', KEYS[1], ttl)
   return {1, 1}
 end
@@ -71,6 +74,7 @@ if ARGV[5] ~= '1' and v ~= tonumber(ARGV[2]) then
   return {2, v, redis.call('HGET', KEYS[1], 'c'), redis.call('HGET', KEYS[1], 'u')}
 end
 redis.call('HSET', KEYS[1], 'v', v + 1, 'c', ARGV[3], 'u', ARGV[4])
+if ARGV[7] ~= '' then redis.call('HSET', KEYS[1], 's', ARGV[7]) end
 redis.call('EXPIRE', KEYS[1], ttl)
 return {1, v + 1}
 `;
@@ -98,11 +102,11 @@ export async function readNoteRaw(id: string, authHash: string) {
   return (await redis().eval(READ_RAW_SCRIPT, [noteKey(id)], [authHash, String(NOTE_TTL_SECONDS)])) as Row;
 }
 
-export async function writeNote(id: string, authHash: string, baseV: number, c: string, force: boolean) {
+export async function writeNote(id: string, authHash: string, baseV: number, c: string, force: boolean, secret = "") {
   const r = (await redis().eval(
     WRITE_SCRIPT,
     [noteKey(id)],
-    [authHash, String(baseV), c, String(Date.now()), force ? "1" : "0", String(NOTE_TTL_SECONDS)],
+    [authHash, String(baseV), c, String(Date.now()), force ? "1" : "0", String(NOTE_TTL_SECONDS), secret],
   )) as Row;
   return r;
 }

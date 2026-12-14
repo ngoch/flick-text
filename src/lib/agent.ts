@@ -100,7 +100,7 @@ export async function createNote(req: Request, text: string) {
   const secret = newSecret();
   const n = await deriveNote(secret);
   const c = await encryptChecked(n.key, text);
-  const r = await writeNote(n.id, hashAuth(n.auth), 0, c, false);
+  const r = await writeNote(n.id, hashAuth(n.auth), 0, c, false, secret);
   if (Number(r[0]) !== 1) throw new ApiError(503, "unavailable", "Could not create the note. Retry.");
   const origin = originOf(req);
   const link = linkFor(origin, secret);
@@ -146,7 +146,7 @@ export async function writeText(req: Request, secret: string, incoming: string, 
     }
     const next = mode === "replace" ? incoming : text.length === 0 ? incoming : text.endsWith("\n") ? text + incoming : `${text}\n${incoming}`;
     const c = await encryptChecked(n.key, next);
-    const r = await writeNote(n.id, hashAuth(n.auth), v, c, false);
+    const r = await writeNote(n.id, hashAuth(n.auth), v, c, false, secret);
     const code = Number(r[0]);
     if (code === 0) throw new ApiError(404, "not_found", "No note at this link. It was moved to a new link or expired.");
     if (code === 1) {
