@@ -66,7 +66,7 @@ export default async function OgImage() {
             <span>Drop text.</span>
             <span style={{ color: "#f08a3c" }}>Share the link.</span>
           </div>
-          <div style={{ marginTop: 26, fontSize: 30, color: "#6b6b6b" }}>Edit together, live · locked in your browser</div>
+          <div style={{ marginTop: 26, fontSize: 30, color: "#6b6b6b" }}>Edit together, live · built for people and AI agents</div>
         </div>
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 54, background: "#6d7092", borderTop: "5px solid #141414" }} />
       </div>

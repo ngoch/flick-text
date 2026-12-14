@@ -388,7 +388,7 @@ export default function Flick() {
                       Type anything, share the link, edit together.
                     </p>
                     <p className="rise mt-1 font-hand text-[13px] text-ink/50 md:text-[15px]" style={{ animationDelay: "220ms" }}>
-                      Locked in your browser · gone after 7 days idle
+                      Anyone with the link can edit<span className="hidden md:inline"> · </span><br className="md:hidden" />gone after 7 days idle
                     </p>
                   </div>
                 )}

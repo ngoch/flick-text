@@ -21,7 +21,8 @@ const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
 export const metadata: Metadata = {
   metadataBase: new URL(site),
   title: "Flick — drop text, share a link",
-  description: "Type text, share a private link, edit together live. Encrypted in your browser.",
+  description: "Type text, share a private link, edit together live. AI agents: see /llms.txt",
+  alternates: { types: { "text/plain": "/llms.txt" } },
   referrer: "no-referrer",
   robots: { index: true, follow: false },
 };
@@ -36,7 +37,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${hand.variable} ${marker.variable} antialiased`}>
-      <body className="h-dvh overflow-hidden">{children}</body>
+      <body className="h-dvh overflow-hidden">
+        <noscript>
+          <p style={{ padding: 16, fontFamily: "sans-serif" }}>
+            Flick needs JavaScript in a browser. AI agents and scripts: read <a href="/llms.txt">/llms.txt</a> to create, read and edit notes over a simple API.
+          </p>
+        </noscript>
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,16 +1,17 @@
 import { Redis } from "@upstash/redis";
 import { createHash } from "node:crypto";
 
-// Notes are stored encrypted. The server never sees the text or the key:
-// it only knows a note id and a hash of a write/read token, both derived
-// in the browser from the secret that lives in the link's #fragment.
+// Notes are stored encrypted (AES-256-GCM) under a note id, with a hash of
+// an access token. Both, and the key, are derived from the secret in the link.
+// Note: for auditing, full links are also recorded server-side (see audit.ts),
+// so anyone with database access can open notes.
 
 export const NOTE_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days after last use
 export const MAX_CIPHERTEXT = 400_000; // ~290 KB of text
 const PRESENCE_WINDOW_MS = 12_000;
 
 let client: Redis | null = null;
-function redis() {
+export function redis() {
   if (!client) {
     client = new Redis({
       url: process.env.KV_REST_API_URL!,
@@ -32,6 +33,15 @@ export function hashAuth(auth: string) {
 
 const noteKey = (id: string) => `note:${id}`;
 const presenceKey = (id: string) => `presence:${id}`;
+
+// Plain read without presence (used by the agent API).
+// Returns: {0} gone | {-1} forbidden | {1, v, c, u}
+const READ_RAW_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 0 then return {0} end
+if redis.call('HGET', KEYS[1], 'a') ~= ARGV[1] then return {-1} end
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+return {1, tonumber(redis.call('HGET', KEYS[1], 'v')), redis.call('HGET', KEYS[1], 'c'), redis.call('HGET', KEYS[1], 'u')}
+`;
 
 // Returns: {0} gone | {-1} forbidden | {1, v, count} unchanged | {2, v, count, c, u}
 const READ_SCRIPT = `
@@ -84,6 +94,10 @@ export async function readNote(id: string, authHash: string, clientId: string, k
     [authHash, clientId, String(Date.now()), String(knownV), String(NOTE_TTL_SECONDS), String(PRESENCE_WINDOW_MS)],
   )) as Row;
   return r;
+}
+
+export async function readNoteRaw(id: string, authHash: string) {
+  return (await redis().eval(READ_RAW_SCRIPT, [noteKey(id)], [authHash, String(NOTE_TTL_SECONDS)])) as Row;
 }
 
 export async function writeNote(id: string, authHash: string, baseV: number, c: string, force: boolean) {

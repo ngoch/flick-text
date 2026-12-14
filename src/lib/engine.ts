@@ -163,8 +163,8 @@ export class NoteEngine {
       const c = await encryptText(note.key, sending);
       const res = await fetch(`/api/notes/${note.id}`, {
         method: "PUT",
-        headers: { "content-type": "application/json", "x-flick-auth": note.auth },
-        body: JSON.stringify({ c, baseV: this.baseV, force }),
+        headers: { "content-type": "application/json", "x-flick-auth": note.auth, "x-flick-secret": note.secret },
+        body: JSON.stringify({ c, baseV: this.baseV, force, reason: force && sending === "" ? "clear" : "edit" }),
       });
       if (note !== this.note) return;
       if (res.status === 200) {
@@ -304,8 +304,8 @@ export class NoteEngine {
       const c = await encryptText(note.key, sending);
       const res = await fetch(`/api/notes/${note.id}`, {
         method: "PUT",
-        headers: { "content-type": "application/json", "x-flick-auth": note.auth },
-        body: JSON.stringify({ c, baseV: 0, force: false }),
+        headers: { "content-type": "application/json", "x-flick-auth": note.auth, "x-flick-secret": note.secret },
+        body: JSON.stringify({ c, baseV: 0, force: false, reason: "relink", from: old.id, fromSecret: old.secret }),
       });
       if (!res.ok) throw new Error("create failed");
       const j = await res.json();
@@ -318,7 +318,7 @@ export class NoteEngine {
       for (let attempt = 0; attempt < 3; attempt++) {
         const del = await fetch(`/api/notes/${old.id}`, {
           method: "DELETE",
-          headers: { "x-flick-auth": old.auth },
+          headers: { "x-flick-auth": old.auth, "x-flick-secret": old.secret },
         }).catch(() => null);
         if (del && (del.ok || del.status === 404)) break;
         await sleep(500);
