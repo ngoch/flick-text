@@ -1,109 +1,112 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SECRET_RE } from "@/lib/crypto";
 import { NoteEngine, mapCursor, type Status } from "@/lib/engine";
 import { Logo } from "./Logo";
+import { Backdrop, HandFilter } from "./Scene";
 
 const STATUS_LABEL: Record<Status, string> = {
-  empty: "New note",
-  loading: "Decrypting",
-  saving: "Saving",
-  saved: "Saved",
-  offline: "Offline, retrying",
-  toolarge: "Too long to save",
-  gone: "Gone",
+  empty: "new note",
+  loading: "unlocking…",
+  saving: "saving…",
+  saved: "saved",
+  offline: "offline, retrying",
+  toolarge: "too long to save",
+  gone: "gone",
 };
 
-const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_#";
-
-/** Text that scrambles briefly on hover, like the reference site's labels. */
-function Scramble({ text, active }: { text: string; active: boolean }) {
-  const [shown, setShown] = useState<string | null>(null);
-  useEffect(() => {
-    if (!active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let frame = 0;
-    const total = 10;
-    const id = setInterval(() => {
-      frame++;
-      const reveal = Math.floor((frame / total) * text.length);
-      setShown(
-        text
-          .split("")
-          .map((ch, i) => (i < reveal || ch === " " ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]))
-          .join(""),
-      );
-      if (frame >= total) {
-        clearInterval(id);
-        setShown(null);
-      }
-    }, 28);
-    return () => {
-      clearInterval(id);
-      setShown(null);
-    };
-  }, [text, active]);
-  return <>{active && shown !== null ? shown : text}</>;
+type Theme = "night" | "day";
+const THEME_KEY = "flick-theme";
+const themeListeners = new Set<() => void>();
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === "day" ? "day" : "night";
+  } catch {
+    return "night";
+  }
+}
+function writeTheme(t: Theme) {
+  try {
+    localStorage.setItem(THEME_KEY, t);
+  } catch {}
+  themeListeners.forEach((l) => l());
+}
+function useTheme() {
+  return useSyncExternalStore(
+    (l) => {
+      themeListeners.add(l);
+      return () => themeListeners.delete(l);
+    },
+    readTheme,
+    () => "night" as Theme,
+  );
 }
 
-function Pill({
+function PlaneIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path d="M2 11 L22 3 L15 21 L11 13 Z" fill="#fffaf0" stroke="#141414" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M11 13 L22 3" stroke="#141414" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+function SwapIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#141414" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9 C5 5 9 3 13 4 C16 5 18 7 19 9" />
+      <path d="M19 4 L19 9 L14 9" />
+      <path d="M20 15 C19 19 15 21 11 20 C8 19 6 17 5 15" />
+      <path d="M5 20 L5 15 L10 15" />
+    </svg>
+  );
+}
+function EraserIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#141414" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+      <path d="M14 4 L21 11 L12 20 L6 20 L3 17 Z" fill="#f7a8b8" />
+      <path d="M9 9 L16 16" />
+      <path d="M12 20 L21 20" />
+    </svg>
+  );
+}
+
+function HandButton({
   label,
+  icon,
   onClick,
-  primary,
-  armed,
+  tone = "cream",
   disabled,
   className = "",
 }: {
   label: string;
+  icon: React.ReactNode;
   onClick: () => void;
-  primary?: boolean;
-  armed?: boolean;
+  tone?: "sun" | "cream" | "ember";
   disabled?: boolean;
   className?: string;
 }) {
-  const [hover, setHover] = useState(false);
-  const lit = primary || armed;
+  const bg = tone === "sun" ? "bg-sun" : tone === "ember" ? "bg-ember" : "bg-cream";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
-      onPointerLeave={() => setHover(false)}
       className={[
-        "group relative flex items-center justify-between gap-3 font-mono uppercase tracking-[0.02em] transition-colors duration-200",
-        "h-11 min-w-0 flex-1 basis-0 px-3 text-[12px] md:h-[22px] md:w-[124px] md:flex-none md:px-[6px] md:text-[11px]",
-        armed ? "bg-[#ff6a2b] text-ink" : primary ? "bg-lime text-ink" : "bg-lime/12 text-lime/80 hover:bg-lime hover:text-ink",
-        "disabled:pointer-events-none disabled:opacity-35",
+        "group relative flex h-12 min-w-0 flex-1 basis-0 items-center justify-center gap-1.5 rounded-[16px] border-[3px] border-ink px-2 md:h-[50px] md:flex-none md:basis-auto md:gap-2 md:px-5",
+        "font-hand text-[14px] font-bold whitespace-nowrap text-ink md:text-[18px]",
+        "shadow-[4px_4px_0_#141414] transition-[transform,box-shadow] duration-150",
+        "hover:-translate-y-[2px] hover:-rotate-[1.5deg] hover:shadow-[5px_6px_0_#141414]",
+        "active:translate-x-[3px] active:translate-y-[3px] active:rotate-0 active:shadow-[1px_1px_0_#141414]",
+        "disabled:pointer-events-none disabled:opacity-55 disabled:shadow-[2px_2px_0_#141414]",
+        bg,
         className,
       ].join(" ")}
     >
-      <span className="truncate">
-        <Scramble text={label} active={hover} />
-      </span>
-      <span
-        aria-hidden
-        className={`h-[5px] w-[5px] shrink-0 ${lit ? "bg-ink" : "bg-lime/50 group-hover:bg-ink"}`}
-      />
+      <span className="shrink-0 scale-90 transition-transform duration-200 group-hover:rotate-12 md:scale-100">{icon}</span>
+      <span className="truncate">{label}</span>
     </button>
   );
-}
-
-function useClock() {
-  const [now, setNow] = useState<{ city: string; time: string; year: number } | null>(null);
-  useEffect(() => {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    const city = (tz.split("/").pop() || "Earth").replace(/_/g, " ").toUpperCase();
-    const fmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-    const tick = () => {
-      const d = new Date();
-      setNow({ city, time: fmt.format(d), year: d.getFullYear() });
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
 }
 
 export default function Flick() {
@@ -121,7 +124,14 @@ export default function Flick() {
   const pendingSel = useRef<[number, number] | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const armTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const clock = useClock();
+  const theme = useTheme();
+  const isTouch = useSyncExternalStore(
+    () => () => {},
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
+  const night = theme === "night";
+  const [planes, setPlanes] = useState<number[]>([]);
 
   const flash = useCallback((msg: string) => {
     clearTimeout(toastTimer.current);
@@ -188,6 +198,12 @@ export default function Flick() {
 
   const link = secret && typeof window !== "undefined" ? `${location.origin}/#${secret}` : "";
 
+  const launchPlane = () => {
+    const id = Date.now();
+    setPlanes((p) => [...p, id]);
+    setTimeout(() => setPlanes((p) => p.filter((x) => x !== id)), 1700);
+  };
+
   const copyLink = async () => {
     const engine = engineRef.current;
     if (!engine || busy) return;
@@ -202,10 +218,12 @@ export default function Flick() {
     const touch = window.matchMedia("(pointer: coarse)").matches;
     try {
       if (touch && navigator.share) {
+        launchPlane();
         await navigator.share({ title: "Flick note", url });
         return;
       }
       await navigator.clipboard.writeText(url);
+      launchPlane();
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
       flash("Link copied. Anyone with it can read and edit.");
@@ -246,28 +264,37 @@ export default function Flick() {
     setTimeout(() => taRef.current?.focus(), 0);
   };
 
+
   const gone = status === "gone";
   const loading = status === "loading";
   const empty = text.length === 0;
-  const dot = status === "saved" ? "bg-lime" : status === "offline" || status === "toolarge" ? "bg-[#ff6a2b]" : "bg-lime/40";
+  const dot =
+    status === "saved"
+      ? "bg-leaf"
+      : status === "offline" || status === "toolarge"
+        ? "bg-ember"
+        : "bg-sun";
 
   const actions = (
     <>
-      <Pill
-        primary
-        label={copied ? "Copied" : busy ? "Wait" : "Copy link"}
+      <HandButton
+        tone="sun"
+        icon={<PlaneIcon />}
+        label={copied ? "Copied!" : busy ? "One sec…" : isTouch ? "Share" : "Copy link"}
         onClick={copyLink}
         disabled={gone || loading}
       />
-      <Pill
-        label={armed === "newlink" ? "Confirm?" : "New link"}
-        armed={armed === "newlink"}
+      <HandButton
+        tone={armed === "newlink" ? "ember" : "cream"}
+        icon={<SwapIcon />}
+        label={armed === "newlink" ? "Sure?" : "New link"}
         onClick={onNewLink}
         disabled={gone || loading || !secret || busy}
       />
-      <Pill
-        label={armed === "clear" ? "Confirm?" : "Clear"}
-        armed={armed === "clear"}
+      <HandButton
+        tone={armed === "clear" ? "ember" : "cream"}
+        icon={<EraserIcon />}
+        label={armed === "clear" ? "Sure?" : "Clear"}
         onClick={onClear}
         disabled={gone || loading || empty}
       />
@@ -275,115 +302,146 @@ export default function Flick() {
   );
 
   return (
-    <div className="relative flex h-dvh flex-col">
+    <div data-theme={theme} className="grain relative flex h-dvh flex-col overflow-hidden">
+      <HandFilter />
+      <Backdrop night={night} />
+
       {/* Top bar */}
-      <header className="relative z-10 grid grid-cols-2 items-start px-4 pt-4 md:grid-cols-3">
-        <a
-          href="/"
-          target="_blank"
-          rel="noopener"
-          className="w-fit"
-          title="Open a new blank note"
-          aria-label="Flick, open a new blank note"
-        >
+      <header className="relative z-10 flex items-center justify-between px-4 pt-4 md:px-8 md:pt-6">
+        <a href="/" target="_blank" rel="noopener" title="Open a new blank note" aria-label="Flick, open a new blank note">
           <Logo />
         </a>
-        <nav className="hidden justify-center gap-1 md:flex" aria-label="Note actions">
-          {actions}
-        </nav>
-        <div className="flex items-center justify-end gap-2 text-[15px] leading-none font-extrabold uppercase">
-          <span className={`inline-block h-[7px] w-[7px] ${dot} ${status === "saving" ? "blink" : ""}`} />
-          <span className="border-b-2 border-lime pb-[2px]" aria-live="polite">
+        <div className="flex items-center gap-3 font-hand text-[15px] font-semibold text-[var(--on-sky)] md:gap-5 md:text-[18px]">
+          <span className="flex items-center gap-2" aria-live="polite">
+            <span className={`inline-block h-[10px] w-[10px] rounded-full border-2 border-ink ${dot} ${status === "saving" ? "blink" : ""}`} />
             {STATUS_LABEL[status]}
           </span>
           {secret && !gone && (
-            <>
-              <span className="text-lime/70">||</span>
-              <span title="People with this note open">{here} here</span>
-            </>
+            <span className="hidden sm:inline" title="People with this note open">
+              · {here} here
+            </span>
           )}
+          <button
+            type="button"
+            onClick={() => writeTheme(night ? "day" : "night")}
+            aria-label={night ? "Switch to day" : "Switch to night"}
+            title={night ? "Day mode" : "Night mode"}
+            className="grid h-10 w-10 place-items-center rounded-full border-[3px] border-ink bg-cream shadow-[3px_3px_0_#141414] transition-transform hover:-rotate-12 active:translate-y-[2px] active:shadow-[1px_1px_0_#141414]"
+          >
+            {night ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+                <path d="M15 3 C9 4 5 9 6 14 C7 19 13 22 18 20 C20 19 21 18 22 16 C17 17 12 14 11 10 C10 7 12 4 15 3Z" fill="#ffd75e" stroke="#141414" strokeWidth="2" strokeLinejoin="round" />
+              </svg>
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
+                {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+                  <line key={a} x1="12" y1="1.5" x2="12" y2="4.5" stroke="#141414" strokeWidth="2" strokeLinecap="round" transform={`rotate(${a} 12 12)`} />
+                ))}
+                <circle cx="12" cy="12" r="5.5" fill="#ffd75e" stroke="#141414" strokeWidth="2" />
+              </svg>
+            )}
+          </button>
         </div>
       </header>
 
-      {/* Editor */}
-      <main className="relative min-h-0 flex-1">
-        {gone ? (
-          <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-            <h1 className="rise font-display text-[clamp(64px,16vw,220px)] leading-[0.82] font-extrabold tracking-[-0.045em] uppercase">
-              Note
-              <br />
-              gone
-            </h1>
-            <p className="mt-6 max-w-md font-mono text-[12px] tracking-wide text-lime/80 uppercase">
-              This link was replaced, or the note expired after 7 days without use.
-            </p>
-            <div className="mt-8 flex w-full max-w-xs">
-              <Pill primary label="Start a new note" onClick={startFresh} className="md:w-full" />
-            </div>
-          </div>
-        ) : (
-          <>
-            {empty && !loading && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center select-none"
-              >
-                <div className="rise text-[clamp(64px,15vw,230px)] leading-[0.82] font-extrabold tracking-[-0.045em] uppercase">
-                  Drop
+      {/* Paper */}
+      <main className="relative z-10 flex min-h-0 flex-1 justify-center px-3 pt-4 pb-3 md:px-8 md:pt-5 md:pb-4">
+        <div className="relative h-full w-full max-w-[880px]">
+          {/* hand-drawn sheet (wobbly border lives on its own layer so text stays crisp) */}
+          <div className="absolute inset-0 translate-x-[6px] translate-y-[7px] rounded-[22px] bg-ink" style={{ filter: "url(#hand)" }} aria-hidden />
+          <div className="absolute inset-0 rounded-[22px] border-[3.5px] border-ink bg-paper" style={{ filter: "url(#hand)" }} aria-hidden />
+          {/* tape */}
+          <span aria-hidden className="absolute -top-3 left-8 z-20 h-7 w-24 -rotate-6 rounded-[3px] bg-sun/75 shadow-sm md:left-14" />
+          <span aria-hidden className="absolute -top-3 right-8 z-20 h-7 w-20 rotate-[5deg] rounded-[3px] bg-[#9fd3f5]/75 shadow-sm md:right-14" />
+          {/* margin line */}
+          <span aria-hidden className="absolute top-4 bottom-4 left-[38px] w-[2px] bg-[#f08a8a]/50 md:left-[62px]" />
+
+          <div className="relative h-full overflow-hidden rounded-[22px]">
+            {gone ? (
+              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+                <div className="rise font-marker text-[clamp(38px,7vw,72px)] leading-[1.05] text-ink" style={{ "--r": "-2deg" } as React.CSSProperties}>
+                  Oops! This note
                   <br />
-                  text
+                  flew away.
                 </div>
-                <p className="rise mt-6 font-mono text-[11px] tracking-wide text-lime/85 uppercase md:text-[12px]" style={{ animationDelay: "120ms" }}>
-                  Type anything / share the link / edit together
+                <p className="mt-5 max-w-md font-hand text-[16px] text-ink/70 md:text-[18px]">
+                  The link was replaced with a new one, or nobody used the note for 7 days.
                 </p>
-                <p className="rise mt-2 font-mono text-[11px] tracking-wide text-lime/50 uppercase" style={{ animationDelay: "200ms" }}>
-                  Encrypted · gone after 7 days idle
-                </p>
+                <div className="mt-7 flex">
+                  <HandButton tone="sun" icon={<PlaneIcon />} label="Start a new note" onClick={startFresh} className="flex-none basis-auto px-6" />
+                </div>
               </div>
+            ) : (
+              <>
+                {empty && !loading && (
+                  <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center select-none">
+                    <div className="rise font-marker text-[clamp(44px,9vw,104px)] leading-[0.98] text-ink" style={{ "--r": "-3deg" } as React.CSSProperties}>
+                      Drop your
+                      <br />
+                      text here
+                    </div>
+                    <svg width="120" height="46" viewBox="0 0 120 46" className="rise mt-2" style={{ animationDelay: "120ms" }} aria-hidden>
+                      <path d="M6 10 C30 40 70 44 104 22" fill="none" stroke="#f08a3c" strokeWidth="4" strokeLinecap="round" />
+                      <path d="M92 14 L106 21 L96 34" fill="none" stroke="#f08a3c" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <p className="rise mt-3 font-hand text-[15px] font-semibold text-ink/75 md:text-[18px]" style={{ animationDelay: "160ms" }}>
+                      Type anything, share the link, edit together.
+                    </p>
+                    <p className="rise mt-1 font-hand text-[13px] text-ink/50 md:text-[15px]" style={{ animationDelay: "220ms" }}>
+                      Locked in your browser · gone after 7 days idle
+                    </p>
+                  </div>
+                )}
+                {loading && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-hand text-[18px] font-semibold text-ink/70">
+                    Unlocking your note<span className="blink">…</span>
+                  </div>
+                )}
+                <textarea
+                  ref={taRef}
+                  value={text}
+                  onChange={(e) => onType(e.target.value)}
+                  readOnly={loading}
+                  spellCheck={false}
+                  aria-label="Note text"
+                  className="lined relative block [--line-offset:15px] md:[--line-offset:-9px] h-full w-full resize-none bg-transparent pt-[22px] pr-5 pb-6 pl-[52px] font-hand text-[18px] font-medium text-ink caret-ember outline-none md:pt-[34px] md:pr-10 md:pl-[84px] md:text-[21px]"
+                />
+              </>
             )}
-            {loading && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[12px] tracking-wide uppercase">
-                Decrypting<span className="blink">_</span>
-              </div>
-            )}
-            <textarea
-              ref={taRef}
-              value={text}
-              onChange={(e) => onType(e.target.value)}
-              readOnly={loading}
-              spellCheck={false}
-              aria-label="Note text"
-              className="relative mx-auto block h-full w-full max-w-[980px] resize-none bg-transparent px-4 pt-10 pb-6 text-[18px] leading-[1.5] font-medium text-lime caret-lime outline-none md:px-8 md:pt-16 md:text-[22px]"
-            />
-          </>
-        )}
+          </div>
+        </div>
       </main>
 
-      {/* Footer (desktop) */}
-      <footer className="hidden grid-cols-3 items-end px-4 pb-4 text-[15px] leading-none font-extrabold uppercase md:grid">
-        <span>{clock ? `${clock.city}_${clock.time}` : " "}</span>
-        <span className="justify-self-center font-mono text-[11px] font-normal text-lime/70">
-          {String(text.length).padStart(4, "0")} chars &nbsp;| | |
-        </span>
-        <span className="justify-self-end">©{clock?.year ?? ""}</span>
-      </footer>
-
-      {/* Bottom bar (phone) */}
-      <nav className="flex gap-1 px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] md:hidden" aria-label="Note actions">
+      {/* Actions, standing on the ground */}
+      <nav
+        className="relative z-10 flex justify-center gap-1.5 px-2 pb-[max(14px,env(safe-area-inset-bottom))] md:gap-4 md:pb-[22px]"
+        aria-label="Note actions"
+      >
         {actions}
       </nav>
 
-      {/* Toast */}
-      <div
-        role="status"
-        className={`pointer-events-none fixed left-1/2 z-40 -translate-x-1/2 bg-lime px-3 py-2 font-mono text-[11px] tracking-wide text-ink uppercase transition-all duration-300 bottom-20 md:bottom-12 ${
-          toast ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
-        }`}
-      >
-        {toast}
-      </div>
+      {/* paper planes */}
+      {planes.map((id) => (
+        <div key={id} className="plane pointer-events-none fixed bottom-[80px] left-[42%] z-30" aria-hidden>
+          <svg width="56" height="56" viewBox="0 0 24 24" style={{ filter: "url(#hand)" }}>
+            <path d="M2 11 L22 3 L15 21 L11 13 Z" fill="#fffaf0" stroke="#141414" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M11 13 L22 3" stroke="#141414" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </div>
+      ))}
 
-      {/* Hidden link for screen readers / manual copy */}
+      {/* Toast: speech bubble */}
+      {toast && (
+        <div
+          role="status"
+          key={toast}
+          className="pop pointer-events-none fixed bottom-[86px] left-1/2 z-40 max-w-[90vw] rounded-[16px] border-[3px] border-ink bg-cream px-4 py-2 text-center font-hand text-[15px] font-semibold text-ink shadow-[3px_3px_0_#141414] md:bottom-[96px]"
+        >
+          {toast}
+          <span aria-hidden className="absolute -bottom-[10px] left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-r-[3px] border-b-[3px] border-ink bg-cream" />
+        </div>
+      )}
+
       {link && <span className="sr-only">Share link: {link}</span>}
     </div>
   );

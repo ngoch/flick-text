@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Fragment_Mono, Inter_Tight } from "next/font/google";
+import { Permanent_Marker, Shantell_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Inter_Tight({
-  variable: "--font-inter-tight",
+const hand = Shantell_Sans({
+  variable: "--font-shantell",
   subsets: ["latin"],
-  weight: ["500", "600", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const mono = Fragment_Mono({
-  variable: "--font-fragment-mono",
+const marker = Permanent_Marker({
+  variable: "--font-permanent-marker",
   subsets: ["latin"],
   weight: "400",
 });
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b0b",
+  themeColor: "#070b2b",
   width: "device-width",
   initialScale: 1,
   interactiveWidget: "resizes-content",
@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${mono.variable} antialiased`}>
+    <html lang="en" className={`${hand.variable} ${marker.variable} antialiased`}>
       <body className="h-dvh overflow-hidden">{children}</body>
     </html>
   );
