@@ -1,36 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flick
 
-## Getting Started
+Drop text, share a link, edit together live.
 
-First, run the development server:
+- Open the site and start typing. A private link is created as you type.
+- Anyone with the link can read and edit. Changes appear live.
+- **Clear** empties the note for everyone. **New link** moves the text to a fresh link and kills the old one.
+- Notes delete themselves after 7 days without use.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Security
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The link looks like `https://…/#<secret>`. Browsers never send the part after `#` to the server.
+From that secret the browser derives a storage id, an access token and an AES-256-GCM key.
+Text is encrypted in the browser; the server stores only ciphertext and a hash of the access token.
+There are no accounts and no way to list notes.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js on Vercel, Upstash Redis (Vercel Marketplace) for storage with a 7-day expiry.
