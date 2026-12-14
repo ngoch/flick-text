@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { SECRET_RE } from "@/lib/crypto";
 import { NoteEngine, mapCursor, type Status } from "@/lib/engine";
 import { Logo } from "./Logo";
+import { QrDoodle } from "./QrDoodle";
 import { Backdrop, HandFilter } from "./Scene";
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -71,6 +72,71 @@ function EraserIcon() {
   );
 }
 
+function QrIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#141414" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3.5 4 C3.4 3.6 3.7 3.3 4.2 3.4 L9.6 3.6 C10 3.6 10.2 3.9 10.2 4.3 L10 9.7 C10 10.1 9.7 10.3 9.3 10.3 L4 10.1 C3.6 10.1 3.4 9.8 3.4 9.4 Z" fill="#fffaf0" />
+      <path d="M13.9 3.6 L19.6 3.4 C20.1 3.4 20.4 3.7 20.4 4.1 L20.5 9.5 C20.5 9.9 20.2 10.2 19.8 10.2 L14.3 10.3 C13.9 10.3 13.6 10 13.6 9.6 L13.5 4.2 C13.5 3.8 13.6 3.6 13.9 3.6 Z" fill="#fffaf0" />
+      <path d="M3.6 14.2 L9.4 13.8 C9.8 13.8 10.1 14.1 10.1 14.5 L10.3 19.8 C10.3 20.2 10 20.5 9.6 20.5 L4.2 20.6 C3.8 20.6 3.5 20.3 3.5 19.9 Z" fill="#fffaf0" />
+      <rect x="5.6" y="5.6" width="2.6" height="2.6" rx="0.6" fill="#141414" stroke="none" />
+      <rect x="15.7" y="5.5" width="2.6" height="2.6" rx="0.6" fill="#141414" stroke="none" />
+      <rect x="5.7" y="15.8" width="2.6" height="2.6" rx="0.6" fill="#141414" stroke="none" />
+      <path d="M14 14 L15.5 14 M18.5 14 L20 14.2 M14.2 17 L17 17.2 M19.6 17.4 L19.8 20 M14 20.2 L16.4 20" />
+    </svg>
+  );
+}
+
+function QrCard({ link, onClose }: { link: string; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="QR code for this note"
+    >
+      <div
+        className="pop-in relative w-full max-w-[min(420px,calc(100dvh-140px))] min-w-[240px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="absolute inset-0 translate-x-[6px] translate-y-[7px] rounded-[22px] bg-ink" style={{ filter: "url(#hand)" }} aria-hidden />
+        <div className="absolute inset-0 rounded-[22px] border-[3.5px] border-ink bg-paper" style={{ filter: "url(#hand)" }} aria-hidden />
+        <span aria-hidden className="absolute -top-3 left-1/2 z-20 h-7 w-24 -translate-x-1/2 -rotate-3 rounded-[3px] bg-sun/75 shadow-sm" />
+        <div className="relative flex flex-col items-center px-5 pt-7 pb-5 md:px-7 md:pt-8 md:pb-6">
+          <QrDoodle value={link} className="block aspect-square w-full rounded-[10px]" />
+          <p className="mt-3 text-center font-hand text-[15px] font-semibold text-ink/75 md:text-[17px]">
+            Scan to open this note
+          </p>
+        </div>
+        <button
+          ref={closeRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
+          className="absolute -top-4 -right-3 z-30 grid h-11 w-11 place-items-center rounded-full border-[3px] border-ink bg-cream shadow-[3px_3px_0_#141414] transition-transform hover:rotate-12 active:translate-y-[2px] active:shadow-[1px_1px_0_#141414]"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden fill="none" stroke="#141414" strokeWidth="2.6" strokeLinecap="round">
+            <path d="M3 3.4 C6 6.2 9.6 9.8 13 12.8" />
+            <path d="M12.8 3 C9.8 6 6.4 9.6 3.2 13" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function HandButton({
   label,
   icon,
@@ -118,6 +184,8 @@ export default function Flick() {
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const closeQr = useCallback(() => setQrOpen(false), []);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const engineRef = useRef<NoteEngine | null>(null);
   const shownText = useRef("");
@@ -307,12 +375,12 @@ export default function Flick() {
       <Backdrop night={night} />
 
       {/* Top bar */}
-      <header className="relative z-10 flex items-center justify-between px-4 pt-4 md:px-8 md:pt-6">
+      <header className="relative z-10 flex items-center justify-between gap-2 px-3 pt-4 sm:px-4 md:px-8 md:pt-6">
         <a href="/" target="_blank" rel="noopener" title="Open a new blank note" aria-label="Flick, open a new blank note">
           <Logo />
         </a>
-        <div className="flex items-center gap-3 font-hand text-[15px] font-semibold text-[var(--on-sky)] md:gap-5 md:text-[18px]">
-          <span className="flex items-center gap-2" aria-live="polite">
+        <div className="flex items-center gap-2 font-hand text-[14px] font-semibold max-[370px]:gap-1.5 max-[370px]:text-[13px] text-[var(--on-sky)] sm:gap-3 sm:text-[15px] md:gap-5 md:text-[18px]">
+          <span className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2" aria-live="polite">
             <span className={`inline-block h-[10px] w-[10px] rounded-full border-2 border-ink ${dot} ${status === "saving" ? "blink" : ""}`} />
             {STATUS_LABEL[status]}
           </span>
@@ -323,10 +391,20 @@ export default function Flick() {
           )}
           <button
             type="button"
+            onClick={() => setQrOpen(true)}
+            disabled={!secret || gone || loading}
+            aria-label="Show QR code"
+            title="QR code"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-[3px] border-ink bg-cream shadow-[3px_3px_0_#141414] transition-transform hover:-rotate-12 max-[370px]:h-9 max-[370px]:w-9 active:translate-y-[2px] active:shadow-[1px_1px_0_#141414] disabled:pointer-events-none disabled:opacity-55"
+          >
+            <QrIcon />
+          </button>
+          <button
+            type="button"
             onClick={() => writeTheme(night ? "day" : "night")}
             aria-label={night ? "Switch to day" : "Switch to night"}
             title={night ? "Day mode" : "Night mode"}
-            className="grid h-10 w-10 place-items-center rounded-full border-[3px] border-ink bg-cream shadow-[3px_3px_0_#141414] transition-transform hover:-rotate-12 active:translate-y-[2px] active:shadow-[1px_1px_0_#141414]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-[3px] border-ink bg-cream shadow-[3px_3px_0_#141414] transition-transform hover:-rotate-12 max-[370px]:h-9 max-[370px]:w-9 active:translate-y-[2px] active:shadow-[1px_1px_0_#141414]"
           >
             {night ? (
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
@@ -441,6 +519,8 @@ export default function Flick() {
           <span aria-hidden className="absolute -bottom-[10px] left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-r-[3px] border-b-[3px] border-ink bg-cream" />
         </div>
       )}
+
+      {qrOpen && link && !gone && <QrCard link={link} onClose={closeQr} />}
 
       {link && <span className="sr-only">Share link: {link}</span>}
     </div>

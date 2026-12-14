@@ -185,6 +185,20 @@ body {
   animation: pop 0.25s ease-out both;
 }
 
+@keyframes pop-in {
+  0% {
+    transform: translateY(14px) scale(0.92) rotate(-2deg);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.pop-in {
+  animation: pop-in 0.28s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
 @keyframes rise {
   from {
     transform: translateY(16px) rotate(var(--r, 0deg));
@@ -216,6 +230,7 @@ body {
   .plane,
   .rise,
   .pop,
+  .pop-in,
   .blink {
     animation: none;
   }

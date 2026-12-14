@@ -12,6 +12,7 @@
     "@upstash/redis": "^1.41.1",
     "diff-match-patch": "^1.0.5",
     "next": "16.5.1",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
