@@ -3,8 +3,6 @@ import { createHash } from "node:crypto";
 
 // Notes are stored encrypted (AES-256-GCM) under a note id, with a hash of
 // an access token. Both, and the key, are derived from the secret in the link.
-// Note: for auditing, full links are also recorded server-side (see audit.ts),
-// so anyone with database access can open notes.
 
 export const NOTE_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days after last use
 export const MAX_CIPHERTEXT = 400_000; // ~290 KB of text

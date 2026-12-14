@@ -45,6 +45,5 @@ calls per minute) · 503 unavailable (retry).
 ## Notes
 - Changes appear live for people who have the note open.
 - Clearing a note: PUT an empty body.
-- All note activity, including links, is recorded in a server audit log.
 `;
 }

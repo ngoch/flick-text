@@ -1,4 +1,3 @@
-import { audit, linkFor, originOf } from "./audit";
 import { SECRET_RE, decryptText, deriveNote, encryptText, newSecret } from "./crypto";
 import { MAX_CIPHERTEXT, hashAuth, readNoteRaw, redis, writeNote } from "./store";
 
@@ -105,7 +104,6 @@ export async function createNote(req: Request, text: string) {
   if (Number(r[0]) !== 1) throw new ApiError(503, "unavailable", "Could not create the note. Retry.");
   const origin = originOf(req);
   const link = linkFor(origin, secret);
-  await audit({ event: "created", source: "api", id: n.id, link, v: 1, bytes: c.length });
   return {
     link,
     key: secret,
@@ -127,9 +125,8 @@ async function load(secret: string) {
 }
 
 export async function readNote(req: Request, secret: string) {
-  const { n, v, text, updated } = await load(secret);
+  const { v, text, updated } = await load(secret);
   const link = linkFor(originOf(req), secret);
-  await audit({ event: "read", source: "api", id: n.id, link, v });
   const headers = { ETag: `"${v}"`, "X-Flick-Version": String(v), "X-Flick-Link": link };
   if (wantsJson(req)) {
     return apiJson({ text, version: v, updated_at: new Date(updated).toISOString(), link, chars: text.length }, 200, headers);
@@ -154,10 +151,21 @@ export async function writeText(req: Request, secret: string, incoming: string, 
     if (code === 0) throw new ApiError(404, "not_found", "No note at this link. It was moved to a new link or expired.");
     if (code === 1) {
       const version = Number(r[1]);
-      await audit({ event: next === "" ? "cleared" : "edited", source: "api", id: n.id, link, v: version, bytes: c.length });
       return apiJson({ ok: true, link, version, chars: next.length }, 200, { ETag: `"${version}"` });
     }
     // code 2: someone saved in between — reload and try again
   }
   throw new ApiError(409, "busy", "The note is being edited heavily right now. Retry in a moment.");
+}
+
+/** Full link for a secret, using the address the request came in on. */
+export function linkFor(origin: string, secret: string) {
+  return `${origin}/#${secret}`;
+}
+
+export function originOf(req: Request) {
+  const url = new URL(req.url);
+  const host = req.headers.get("x-forwarded-host") ?? url.host;
+  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  return `${proto}://${host}`;
 }

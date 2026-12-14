@@ -6,8 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "audit": "node --env-file=.env.local scripts/audit.mjs"
+    "lint": "eslint"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",

@@ -11,13 +11,10 @@ Drop text, share a link, edit together live.
 
 The link looks like `https://…/#<secret>`. Browsers never send the part after `#` to the server.
 From that secret the browser derives a storage id, an access token and an AES-256-GCM key.
-Text is stored encrypted; the database holds ciphertext and a hash of the access token.
-There are no accounts and no public way to list notes.
+Text is encrypted in the browser; the server stores only ciphertext and a hash of the access token.
+There are no accounts and no way to list notes.
 
-**Audit log.** For auditing, the server records every create, edit, clear, new link, delete and agent read
-in a Redis stream (`audit:log`, kept 90 days), including the **full link**. That means anyone with
-database access can open any audited note. Edits from the web app are logged at most once a minute per note.
-View it with `npm run audit` (needs `.env.local` from `vercel env pull`).
+The agent API (below) receives the key with each request so it can encrypt and decrypt for the agent; it does not store it.
 
 ## For AI agents
 

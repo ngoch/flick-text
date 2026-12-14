@@ -1,5 +1,5 @@
 import { agentGuide } from "@/lib/agent-guide";
-import { originOf } from "@/lib/audit";
+import { originOf } from "@/lib/agent";
 
 export function GET(req: Request) {
   return new Response(agentGuide(originOf(req)), {

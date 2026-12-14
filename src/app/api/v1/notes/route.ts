@@ -1,6 +1,5 @@
-import { ApiError, CORS, apiError, apiJson, createNote, rateLimit, readBodyText } from "@/lib/agent";
+import { ApiError, CORS, apiError, apiJson, createNote, originOf, rateLimit, readBodyText } from "@/lib/agent";
 import { agentGuide } from "@/lib/agent-guide";
-import { originOf } from "@/lib/audit";
 
 /** POST /api/v1/notes — create a note from text, get back its link. */
 export async function POST(req: Request) {
