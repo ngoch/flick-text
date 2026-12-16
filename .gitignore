@@ -44,3 +44,4 @@ tsconfig.tsbuildinfo
 
 # test screenshots
 /*.png
+src/mcp/view-script.generated.ts

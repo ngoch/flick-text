@@ -37,6 +37,10 @@ POST ${api}/KEY/append   (body: text to add; it goes on a new line)
 
   curl -s ${api}/KEY/append -H 'content-type: text/plain' --data-binary 'One more line'
 
+## MCP (for AI chat apps)
+Connect an MCP client to ${origin}/mcp. Tools: create_note, read_note, replace_note, append_to_note.
+In apps that support MCP Apps, the note shows as a card with a copy-link button.
+
 ## Errors
 JSON {"error", "hint"}. 400 invalid_key or invalid_body · 404 not_found (moved to a new link or expired)
 · 412 version_mismatch · 413 too_large (limit 280 KB) · 429 rate_limited (30 creates and 120 other

@@ -124,6 +124,11 @@ async function load(secret: string) {
   return { n, v: Number(r[1]), text: await decryptText(n.key, String(r[2])), updated: Number(r[3]) };
 }
 
+export async function readNoteData(req: Request, secret: string) {
+  const { v, text, updated } = await load(secret);
+  return { text, version: v, updated_at: new Date(updated).toISOString(), link: linkFor(originOf(req), secret), chars: text.length };
+}
+
 export async function readNote(req: Request, secret: string) {
   const { v, text, updated } = await load(secret);
   const link = linkFor(originOf(req), secret);
@@ -136,6 +141,11 @@ export async function readNote(req: Request, secret: string) {
 
 /** Replace the whole text, or append to it. Merges safely with people editing at the same time. */
 export async function writeText(req: Request, secret: string, incoming: string, mode: "replace" | "append") {
+  const { link, version, chars } = await writeTextData(req, secret, incoming, mode);
+  return apiJson({ ok: true, link, version, chars }, 200, { ETag: `"${version}"` });
+}
+
+export async function writeTextData(req: Request, secret: string, incoming: string, mode: "replace" | "append") {
   const origin = originOf(req);
   const link = linkFor(origin, secret);
   const ifMatch = req.headers.get("if-match")?.replace(/"/g, "");
@@ -150,8 +160,7 @@ export async function writeText(req: Request, secret: string, incoming: string, 
     const code = Number(r[0]);
     if (code === 0) throw new ApiError(404, "not_found", "No note at this link. It was moved to a new link or expired.");
     if (code === 1) {
-      const version = Number(r[1]);
-      return apiJson({ ok: true, link, version, chars: next.length }, 200, { ETag: `"${version}"` });
+      return { link, version: Number(r[1]), chars: next.length, text: next };
     }
     // code 2: someone saved in between — reload and try again
   }
